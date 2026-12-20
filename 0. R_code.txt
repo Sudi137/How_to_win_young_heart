@@ -1,0 +1,177 @@
+Gender # 1- Male, 2- Female
+age	years
+weight_kg
+height_cm
+BMI    
+waist_cm
+
+alcohol	**
+healthy_diet ** (people who "think")
+meals_not_home ** (Eating outside need not be BAD)
+num_fast_food_pizza ? of meals from fast food or pizza place - nah
+
+Sedentary_activity_mins ** more sedentary-> higher risk
+
+Walk_bicycle ** reduces CVD risk
+Walk_bicycle_transport_mins - ? 
+Num_days_walk_bicycle - Not significant
+
+
+Moderate_work_activity **
+Moderate_work_days_in_week - NOT meaningful
+Moderate_work_mins ** -ve coefficient
+
+Moderate_activities ** 
+Moderate_activities_days_in_week ??
+Moderate_activities_mins - NOT meaningful
+
+
+Vigorous_work_activity - Not significant 
+Vigorous_work_days_in_week - check..likely
+Vigorous_work_mins - ** possibly
+
+Vigorous_activities - ** Sports etc. significant 
+Vigorous_activities_days_in_week - need to check
+Vigorous_activities_mins - ** Significant
+
+
+
+
+================= df 2 ====================                     
+fast_food_pizza	# 1- yes, 2-no ** No prob eating in FF
+
+ff_saw_nutrition	# 1- yes, 2-no ** People who pay attention do better
+
+ff_used_nutrition  # 1- yes, 2-no ** not significant
+
+ff_use_nutrition        # 1- Often, 2-  , 3- , 4- never **
+            
+
+rest_saw_nutrition	# 1- yes, 2-no **
+
+rest_used_nutrition	# 1- yes, 2-no Not significant 
+
+rest_use_nutrition	**
+
+
+
+
+
+library(readxl)
+library("haven")
+library("survey")
+library("jtools")
+library("remotes")
+library("svrepmisc")
+library ("ggplot2")
+library(dplyr) 
+library(magrittr) 
+
+
+
+
+
+
+df_R1 <- read_excel("Desktop/NHANES_Analysis/df_R1.xlsx")
+View(df_R1)                                                                                 
+df_1 <- svydesign(id=~mvar_psu, weights=~weight,strata=~mvar_str, nest=TRUE, survey.lonely.psu = "adjust", data=df_R1)
+
+
+
+svyhist(~frs, df_1, main = "FRS")
+
+svyboxplot(~frs~factor(cvd), df_1, all.outliers=TRUE, main = "CVD vs frs", names = c("0: No CVD", "1: CVD"))
+
+svyboxplot(~frs~factor(Vigorous_work_activity), df_1, all.outliers=TRUE, main = "Vigorous_work_activity", names = c("1: Yes", "2: No"))
+
+
+#svyranktest: Design-based rank tests
+#https://www.rdocumentation.org/packages/survey/versions/4.4-2/topics/svyranktest
+svyranktest(formula, design, 
+  test = c("wilcoxon", "vanderWaerden", "median","KruskalWallis"), ...)
+
+
+
+
+
+# Chisquare test if both are categoriacal
+svychisq(~Vigorous_work_activity+frs, df_1, statistic="adjWald")
+
+# can do with CVD
+data:  svychisq(~Vigorous_work_activity + cvd, df_1, statistic = "adjWald")
+F = 15.121, ndf = 1, ddf = 104, p-value = 0.0001779
+
+
+	Design-based Wald test of association
+
+data:  svychisq(~healthy_diet + cvd, df_1, statistic = "adjWald")
+F = 3.5411, ndf = 4, ddf = 101, p-value = 0.009543
+
+svyboxplot(~frs~factor(healthy_diet), df_1, all.outliers=TRUE, main = "Healthy diet")
+
+
+svyplot(~ num_fast_food_pizza +frs, df_1, style="bubble", main = "num_fast_food_pizza")
+abline (svyglm(frs ~ num_fast_food_pizza, design = df_1, na.action = na.omit), col = 'red')
+
+
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~ Categorical variable
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+par(cex.axis=0.7)
+
+
+1 = yes, 2 = no
+
+
+svytotal(~ Moderate_activities,design = df_1, na = TRUE)
+
+svytable(~ Moderate_activities, design = df_1)
+
+svymean(~frs, df_1, na = TRUE)
+
+svyby(~frs, ~ fast_food_pizza, df_1, svymean, na = TRUE)
+
+svyboxplot(~frs~factor(Moderate_activities), df_1, all.outliers=TRUE, main = "FRS vs Moderate_activities", names = c("1: Yes","2: No"))
+
+
+df_R1 %>% 
+     filter(!is.na(frs) & !is.na(Vigorous_activities)) %>%
+     group_by(Vigorous_activities) %>%
+     mutate(weight_std = weight / sum(weight)) %>%
+     ggplot(aes(x = frs, Weight = weight_std)) +
+     geom_density(bw = 0.6, fill = "lightgreen") +
+     labs(x = "FRS") +
+     facet_wrap(~ Vigorous_activities, labeller = "label_both")
+
+wil <- svyranktest(frs~Moderate_work_activity, design = df_1, na = TRUE, test = c("wilcoxon"))
+
+mtest <- svyranktest(frs~Moderate_work_activity, design = df_1, na = TRUE, test=("median"))
+
+kwtest <- svyranktest(frs~Moderate_work_activity, design = df_1, na = TRUE, test=("KruskalWallis"))
+
+
+
+
+
+
+
+
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~ Continuous variable
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+svyplot(~ Moderate_work_mins +frs, df_1, style="bubble", main = "Moderate_work_mins")
+abline (svyglm(frs ~ Moderate_work_mins, design = df_1, na.action = na.omit), col = 'red')
+
+summary(svyglm(frs~ Moderate_work_mins, design=df_1, na.action = na.omit))
+
+
+
+
+
+
+
+
